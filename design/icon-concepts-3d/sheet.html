@@ -1,0 +1,49 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Expense Tracker 3D icon concepts</title>
+<style>
+  body { margin: 0; background: #F4F2F7; color: #16151A; font: 15px/1.4 system-ui, sans-serif; }
+  .wrap { padding: 30px 34px; width: 1340px; }
+  h1 { font-size: 27px; margin: 0 0 4px; } .sub { color: #6B6876; margin: 0 0 22px; }
+  .row { display: grid; grid-template-columns: 220px 210px 140px 270px 360px; gap: 22px; align-items: center;
+         padding: 16px 0; border-top: 1px solid #E2DFE8; }
+  .name { font-weight: 700; font-size: 17px; } .idea { color: #6B6876; font-size: 13px; margin-top: 4px; }
+  .colors { display: flex; gap: 6px; margin-top: 8px; } .colors span { width: 18px; height: 18px; border-radius: 50%; }
+  .squircle { border-radius: 23%; display: block; box-shadow: 0 6px 18px rgba(0,0,0,.18); }
+  .circle { border-radius: 50%; display: block; box-shadow: 0 6px 18px rgba(0,0,0,.18); }
+  .ladder { display: flex; gap: 14px; align-items: flex-end; }
+  .ladder img { box-shadow: none; }
+  .wall { display: flex; gap: 16px; align-items: center; padding: 14px 18px; border-radius: 18px; }
+  .wall.dark { background: linear-gradient(135deg, #1D1B2E, #0F2236); } .wall.light { background: linear-gradient(135deg, #FFFFFF, #E9EEF6); }
+  .lbl { font-size: 11px; text-align: center; margin-top: 5px; } .dark .lbl { color: #fff; } .light .lbl { color: #222; }
+  .stack { display: flex; flex-direction: column; gap: 10px; }
+</style></head>
+<body><div class="wrap">
+<h1>Expense Tracker: 3D app icon concepts</h1>
+<p class="sub">Real-time 3D renders (three.js, physically based materials) · squircle and circle masks · 64 / 48 / 32 / 24 px · dark and light home screens</p>
+<div id="rows"></div></div>
+<script>
+const concepts = [
+  ["bubble", "1 · SMS Rupee", "Your bank texts you; the app turns each SMS into tracked money. Cobalt chat bubble, gold ₹.", ["#2340FF", "#FFC23D", "#FF5E62"]],
+  ["donut", "2 · Category Donut", "Spending split by category around a gold ₹ coin.", ["#7B5CFF", "#FF6B5A", "#FFB020", "#2EC5FF", "#FF5FA2"]],
+  ["coins", "3 · Coin Climb", "Daily spending as rising stacks of coins, topped by a ₹ coin.", ["#FFC23D", "#3A0CA3", "#B5179E"]],
+  ["wallet", "4 · Sorted Wallet", "Every payment filed into its colour: category cards in a tangerine wallet.", ["#FF6A13", "#7B5CFF", "#FF4F8B", "#2EC5FF"]],
+  ["rupee", "5 · Pearl Rupee", "The ₹ sign itself, inflated and pearlescent.", ["#FFB6DA", "#4B2BD9", "#FF6FB5"]],
+  ["lock", "6 · Private Vault", "Your payments stay locked on your phone. Crimson padlock, silver ₹.", ["#E3173E", "#E8ECF2", "#3D5A99"]],
+];
+const rows = document.getElementById("rows");
+for (const [s, name, idea, cols] of concepts) {
+  const f = `renders/${s}.png`;
+  const r = document.createElement("div"); r.className = "row";
+  r.innerHTML = `
+    <div><div class="name">${name}</div><div class="idea">${idea}</div>
+      <div class="colors">${cols.map(c => `<span style="background:${c}"></span>`).join("")}</div></div>
+    <img class="squircle" src="${f}" width="210" height="210">
+    <img class="circle" src="${f}" width="140" height="140">
+    <div class="ladder">${[64,48,32,24].map(z => `<img class="squircle" src="${f}" width="${z}" height="${z}">`).join("")}</div>
+    <div class="stack">
+      <div class="wall dark">${["#25D366","*","#E4405F","#1877F2"].map((c,i) => c === "*" ? `<div><img class="circle" src="${f}" width="54" height="54"><div class="lbl">Expenses</div></div>` : `<div><div class="circle" style="width:54px;height:54px;background:${c}"></div><div class="lbl">${["WhatsApp","","Instagram","Facebook"][i]}</div></div>`).join("")}</div>
+      <div class="wall light">${["#FF0000","*","#0088CC","#FFFC00"].map((c,i) => c === "*" ? `<div><img class="squircle" src="${f}" width="54" height="54"><div class="lbl">Expenses</div></div>` : `<div><div class="squircle" style="width:54px;height:54px;background:${c}"></div><div class="lbl">${["YouTube","","Telegram","Snapchat"][i]}</div></div>`).join("")}</div>
+    </div>`;
+  rows.appendChild(r);
+}
+</script></body></html>

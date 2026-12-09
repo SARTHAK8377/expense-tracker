@@ -1,0 +1,19 @@
+.gradle/
+.kotlin/
+build/
+local.properties
+# Your release signing key and its passwords: never share or commit these.
+keystore.properties
+# Built APKs for testers.
+beta/
+*.jks
+*.keystore
+.idea/
+*.iml
+captures/
+.DS_Store
+
+# AI coding-assistant workspace files
+.claude/
+.scratch/
+skills-lock.json

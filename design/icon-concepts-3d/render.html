@@ -1,0 +1,192 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>render</title>
+<style>html,body{margin:0;background:#000;overflow:hidden}canvas{display:block}</style>
+<script type="importmap">
+{ "imports": {
+  "three": "./vendor/three.module.js",
+  "three/addons/environments/": "./vendor/addons/",
+  "three/addons/geometries/": "./vendor/addons/"
+} }
+</script>
+</head><body>
+<script type="module">
+// Expense Tracker 3D icon concepts. Served locally; render.html?s=<scene> posts its frame to /save.
+import * as THREE from 'three';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+
+const params = new URLSearchParams(location.search);
+const which = params.get('s') || 'bubble';
+// fg=1: object and its shadow only, on transparent, for the adaptive icon foreground layer.
+const foregroundOnly = params.get('fg') === '1';
+const SIZE = 1024;
+const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true, alpha: foregroundOnly });
+if (foregroundOnly) renderer.setClearColor(0x000000, 0);
+renderer.setPixelRatio(1);
+renderer.setSize(SIZE, SIZE);
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 0.92;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+document.body.appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+const pmrem = new THREE.PMREMGenerator(renderer);
+scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+// Full-strength studio reflections wash saturated colours out to pastel.
+scene.environmentIntensity = 0.6;
+
+const camera = new THREE.PerspectiveCamera(30, 1, 0.1, 100);
+camera.position.set(0, 0.9, 9.2);
+camera.lookAt(0, 0, 0);
+
+function background(c1, c2, glow, glowAlpha = 0.5) {
+  const cv = document.createElement('canvas'); cv.width = cv.height = 1024;
+  const g = cv.getContext('2d');
+  const lin = g.createLinearGradient(0, 0, 1024, 1024);
+  lin.addColorStop(0, c1); lin.addColorStop(1, c2);
+  g.fillStyle = lin; g.fillRect(0, 0, 1024, 1024);
+  const rad = g.createRadialGradient(512, 470, 0, 512, 470, 470);
+  rad.addColorStop(0, glow); rad.addColorStop(1, 'rgba(0,0,0,0)');
+  g.globalAlpha = glowAlpha; g.fillStyle = rad; g.fillRect(0, 0, 1024, 1024);
+  const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace;
+  scene.background = tex;
+}
+
+function lights(rimColor, rimIntensity = 2.0, floorY = -1.95) {
+  const key = new THREE.DirectionalLight(0xffffff, 2.3);
+  key.position.set(3, 6, 5); key.castShadow = true;
+  key.shadow.mapSize.set(2048, 2048); key.shadow.radius = 10; key.shadow.blurSamples = 20;
+  Object.assign(key.shadow.camera, { left: -4, right: 4, top: 4, bottom: -4, near: 0.5, far: 20 });
+  scene.add(key);
+  const rim = new THREE.DirectionalLight(rimColor, rimIntensity); rim.position.set(-5, 3, -4); scene.add(rim);
+  const fill = new THREE.DirectionalLight(0xffffff, 0.6); fill.position.set(-3, -1, 6); scene.add(fill);
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(20, 20), new THREE.ShadowMaterial({ opacity: 0.28 }));
+  floor.rotation.x = -Math.PI / 2; floor.position.y = floorY; floor.receiveShadow = true; scene.add(floor);
+}
+
+const phys = (o) => new THREE.MeshPhysicalMaterial({ clearcoat: 1, clearcoatRoughness: 0.08, roughness: 0.25, ...o });
+const gold = () => phys({ color: '#FFC23D', metalness: 0.95, roughness: 0.22 });
+const add = (geo, mat, f) => { const m = new THREE.Mesh(geo, mat); m.castShadow = true; m.receiveShadow = true; f && f(m); return m; };
+const extrude = (shape, depth, bevel = 0.08) => {
+  const g = new THREE.ExtrudeGeometry(shape, { depth, bevelEnabled: true, bevelThickness: bevel, bevelSize: bevel, bevelSegments: 8, curveSegments: 48 });
+  g.center(); return g;
+};
+const V = (x, y) => new THREE.Vector3(x, y, 0);
+
+/** The rupee sign as rounded tubes: two bars, the bowl, and the diagonal leg. About 1.1 wide, 1.65 tall, centred. */
+function rupee(radius, mat) {
+  const g = new THREE.Group();
+  const tube = (curve) => g.add(add(new THREE.TubeGeometry(curve, 96, radius, 24, false), mat));
+  const cap = (p) => g.add(add(new THREE.SphereGeometry(radius, 24, 24), mat, m => m.position.copy(p)));
+  for (const y of [0.78, 0.4]) { tube(new THREE.LineCurve3(V(-0.55, y), V(0.55, y))); cap(V(-0.55, y)); cap(V(0.55, y)); }
+  tube(new THREE.CubicBezierCurve3(V(-0.15, 0.78), V(0.62, 0.78), V(0.62, 0.02), V(-0.15, 0.02)));
+  tube(new THREE.LineCurve3(V(-0.15, 0.02), V(-0.52, 0.02))); cap(V(-0.52, 0.02));
+  tube(new THREE.LineCurve3(V(-0.52, 0.02), V(0.42, -0.86))); cap(V(0.42, -0.86));
+  g.position.y = 0.04;
+  const outer = new THREE.Group(); outer.add(g); return outer;
+}
+
+/** A coin facing the camera with an embossed rupee. */
+function coin(r, thick, faceMat = gold(), glyphColor = '#D98A00') {
+  const g = new THREE.Group();
+  g.add(add(new THREE.CylinderGeometry(r, r, thick, 96), faceMat, m => m.rotation.x = Math.PI / 2));
+  g.add(add(new THREE.TorusGeometry(r * 0.86, thick * 0.12, 16, 96), faceMat, m => m.position.z = thick / 2));
+  const glyph = rupee(0.07, phys({ color: glyphColor, metalness: 0.9, roughness: 0.3 }));
+  glyph.scale.setScalar(r * 0.95); glyph.position.z = thick / 2 + 0.03; g.add(glyph);
+  return g;
+}
+
+const scenes = {
+  // 1. SMS Rupee: your bank texts you, the app turns it into money. Cobalt bubble, gold rupee, on coral.
+  bubble() {
+    background('#FFB38A', '#FF5E62', '#FFE1C2', 0.55); lights(0xFFC8A0, 1.6);
+    const w = 1.35, h = 1.0, r = 0.45;
+    const s = new THREE.Shape();
+    s.moveTo(-w + r, h); s.lineTo(w - r, h); s.quadraticCurveTo(w, h, w, h - r); s.lineTo(w, -h + r);
+    s.quadraticCurveTo(w, -h, w - r, -h); s.lineTo(-0.35, -h); s.lineTo(-0.95, -h - 0.55); s.lineTo(-0.82, -h);
+    s.lineTo(-w + r, -h); s.quadraticCurveTo(-w, -h, -w, -h + r); s.lineTo(-w, h - r); s.quadraticCurveTo(-w, h, -w + r, h);
+    const g = new THREE.Group();
+    g.add(add(extrude(s, 0.45, 0.16), phys({ color: '#2340FF', roughness: 0.18 })));
+    const sign = rupee(0.13, gold()); sign.scale.setScalar(0.95); sign.position.set(0, 0.22, 0.42); g.add(sign);
+    g.rotation.set(-0.1, 0.42, -0.08); g.position.y = -0.05; g.scale.setScalar(0.88);
+    scene.add(g);
+  },
+
+  // 2. Category Donut: spending split by category around a rupee coin. Multicolour on midnight.
+  donut() {
+    background('#0B1033', '#2A1E6E', '#7B5CFF', 0.45); lights(0x9C7BFF, 2.2);
+    const parts = [[0.31, '#7B5CFF'], [0.24, '#FF6B5A'], [0.18, '#FFB020'], [0.15, '#2EC5FF'], [0.12, '#FF5FA2']];
+    const g = new THREE.Group();
+    let start = Math.PI / 2; const gap = 0.07;
+    for (const [f, c] of parts) {
+      const arc = f * Math.PI * 2 - gap;
+      g.add(add(new THREE.TorusGeometry(1.32, 0.34, 40, 160, arc), phys({ color: c, roughness: 0.2 }), m => m.rotation.z = start - arc));
+      start -= f * Math.PI * 2;
+    }
+    g.add(coin(0.66, 0.22));
+    g.rotation.set(-0.35, 0.45, 0);
+    scene.add(g);
+  },
+
+  // 3. Coin Climb: spending tracked day by day, as rising stacks of coins. Gold on royal purple.
+  coins() {
+    background('#3A0CA3', '#B5179E', '#FFD166', 0.35); lights(0xFFC2E8, 2.0, -1.7);
+    const g = new THREE.Group();
+    const c = new THREE.CylinderGeometry(0.46, 0.46, 0.17, 64);
+    const mat = gold();
+    [[-1.15, 3], [0, 5], [1.15, 7]].forEach(([x, n], k) => {
+      for (let i = 0; i < n; i++) g.add(add(c, mat, m => m.position.set(x + Math.sin(i * 1.7 + k) * 0.04, -1.6 + 0.09 + i * 0.19, Math.cos(i * 2.3) * 0.04)));
+    });
+    const top = coin(0.55, 0.17); top.position.set(1.15, -1.6 + 7 * 0.19 + 0.55, 0); top.rotation.y = -0.35; g.add(top);
+    g.rotation.set(0, 0.5, 0); g.position.set(-0.1, 0.25, 0); g.scale.setScalar(1.12);
+    scene.add(g);
+  },
+
+  // 4. Sorted Wallet: every payment filed into its colour. Tangerine wallet, category cards, on cream.
+  wallet() {
+    background('#FFF3E2', '#FFD3B0', '#FF9E57', 0.3); lights(0xFFB27A, 1.4);
+    const g = new THREE.Group();
+    [['#7B5CFF', -0.75, 0.16], ['#FF4F8B', -0.25, 0.05], ['#2EC5FF', 0.25, -0.06], ['#FFC23D', 0.75, -0.16]].forEach(([c, x, rz], i) =>
+      g.add(add(new RoundedBoxGeometry(0.9, 1.5, 0.07, 4, 0.08), phys({ color: c, roughness: 0.2 }), m => { m.position.set(x, 0.55 + (i % 2) * 0.12, -0.05); m.rotation.z = rz; })));
+    g.add(add(new RoundedBoxGeometry(2.8, 1.75, 0.62, 8, 0.24), phys({ color: '#FF6A13', roughness: 0.45, clearcoat: 0.6 }), m => m.position.y = -0.35));
+    g.add(add(new RoundedBoxGeometry(2.8, 0.75, 0.2, 8, 0.1), phys({ color: '#E45500', roughness: 0.45, clearcoat: 0.6 }), m => m.position.set(0, 0.05, 0.36)));
+    g.add(add(new THREE.CylinderGeometry(0.17, 0.17, 0.12, 48), gold(), m => { m.rotation.x = Math.PI / 2; m.position.set(0, -0.2, 0.48); }));
+    g.rotation.set(-0.12, 0.45, 0); g.scale.setScalar(1.08);
+    scene.add(g);
+  },
+
+  // 5. Pearl Rupee: the rupee sign itself, inflated and pearlescent. Pink pearl on violet to rose.
+  rupee() {
+    background('#4B2BD9', '#FF6FB5', '#FFC6E4', 0.45); lights(0xFFB0E0, 2.2);
+    const g = rupee(0.17, phys({ color: '#FFB6DA', metalness: 0.35, roughness: 0.12, iridescence: 1, iridescenceIOR: 1.5, iridescenceThicknessRange: [200, 700] }));
+    g.scale.setScalar(1.45); g.rotation.set(-0.12, 0.45, -0.06);
+    scene.add(g);
+  },
+
+  // 6. Private Vault: your payments stay locked on your phone. Crimson padlock, silver rupee, on slate blue.
+  lock() {
+    background('#16213E', '#3D5A99', '#FF5470', 0.35); lights(0xFF7A93, 2.2);
+    const g = new THREE.Group();
+    const silver = phys({ color: '#E8ECF2', metalness: 1, roughness: 0.18 });
+    g.add(add(new THREE.TorusGeometry(0.62, 0.17, 32, 96, Math.PI), silver, m => m.position.y = 0.55));
+    [-0.62, 0.62].forEach(x => g.add(add(new THREE.CylinderGeometry(0.17, 0.17, 0.5, 32), silver, m => m.position.set(x, 0.32, 0))));
+    g.add(add(new RoundedBoxGeometry(2.1, 1.65, 0.75, 10, 0.3), phys({ color: '#E3173E', roughness: 0.2 }), m => m.position.y = -0.55));
+    const sign = rupee(0.1, silver); sign.scale.setScalar(0.72); sign.position.set(0, -0.52, 0.4); g.add(sign);
+    g.rotation.set(-0.1, 0.45, 0); g.position.y = 0.05;
+    scene.add(g);
+  },
+};
+
+scenes[which]();
+if (foregroundOnly) scene.background = null;
+renderer.render(scene, camera);
+renderer.domElement.toBlob(async (blob) => {
+  try {
+    await fetch(`/save?name=${which}${foregroundOnly ? '-fg' : ''}.png`, { method: 'POST', body: blob });
+    document.title = 'saved ' + which;
+  } catch (e) { document.title = 'rendered (not saved) ' + which; }
+}, 'image/png');
+</script>
+</body></html>

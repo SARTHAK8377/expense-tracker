@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Flat Coin Climb for Android 13+ themed icons: three rising coin stacks and a coin on top. The system tints it. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Scaled to 0.85 so the top coin clears a circle mask. -->
+    <group
+        android:pivotX="54"
+        android:pivotY="54"
+        android:scaleX="0.85"
+        android:scaleY="0.85">
+    <!-- Coins are 13 wide, 4.4 tall, 5.4 apart; stacks of 3, 5 and 7 standing on y = 80. -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M30,75.6h13v4.4h-13z M30,70.2h13v4.4h-13z M30,64.8h13v4.4h-13z
+            M47.5,75.6h13v4.4h-13z M47.5,70.2h13v4.4h-13z M47.5,64.8h13v4.4h-13z M47.5,59.4h13v4.4h-13z M47.5,54h13v4.4h-13z
+            M65,75.6h13v4.4h-13z M65,70.2h13v4.4h-13z M65,64.8h13v4.4h-13z M65,59.4h13v4.4h-13z M65,54h13v4.4h-13z M65,48.6h13v4.4h-13z M65,43.2h13v4.4h-13z" />
+    <!-- Top coin as a ring, so it reads as a coin rather than a dot. -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:fillType="evenOdd"
+        android:pathData="M71.5,23.5a9,9 0,1 1,0 18a9,9 0,1 1,0 -18z M71.5,26.5a6,6 0,1 0,0 12a6,6 0,1 0,0 -12z" />
+    </group>
+</vector>

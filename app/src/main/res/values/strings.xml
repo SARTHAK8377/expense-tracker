@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Expense Tracker</string>
+    <string name="listener_label">Expense Tracker payment reader</string>
+    <string name="channel_tag_name">Tag payments</string>
+    <string name="channel_tag_description">Asks what a payment was for when it can\'t be categorized automatically</string>
+</resources>
